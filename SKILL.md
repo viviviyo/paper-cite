@@ -132,6 +132,50 @@ python scripts/run_case.py --input <案例目录> --out <输出目录> --work <�
 
 6. **不交预制答案。** `tests/fixtures/` 只是自检用的小样本，不是任何固定案例的结果。
 
+## 最小调用示例（示意输出，非正式案例结果）
+
+输入：`tests/fixtures/manuscript.md`（577 字符，正文用 `[3][4]` 这类旧编号）+ `refs.bib`（6 条，
+其中 2 条是同一篇的预印本与正式版）。
+
+```bash
+python scripts/run_case.py --input <案例目录> --out out/
+```
+
+示意输出（真实跑出来的；这是示例，不是平台正式案例的评分结果）：
+
+```text
+[输入] 稿件 manuscript.md（577 字符）
+[文献库] refs.bib（bibtex）原始 6 条
+[去重] 6 → 5 条，合并 1 组，拒合并 1 组
+[切分] 正文与旧文献表分离（旧表 4 条，将整体替换为重排后的表）
+[插入] 新增引用 1 处，待人工 1 句
+[重排] 引用点 6 → 7（新增 1），编号改写 4 处
+✓ result.json  status=ok  case_id=cm-demo
+  文献 6 → 5 条｜引用点 7 处｜新增 1 处｜核验 F0/W8
+  ! 文献表已按正文首次引用顺序重排（顺序与原始文献库不同），这是顺序编码制的正确形态。
+  ! 文献 sun2019other 未在正文被引用，已置于文献表末尾（编号 5），建议删除或补引
+```
+
+`out/result.json` 的 `change_log`（截断）——每条改动都能被独立复核：
+
+```json
+[
+  { "action": "merge", "kept": "zhang2024layout", "merged": ["zhang2024layout_preprint"],
+    "rule": "DOI 相同（忽略大小写与 doi.org 前缀）", "confidence": 1.0 },
+  { "action": "insert-citation", "sentence": "表格结构识别在多栏版面中普遍失效，这一点已被反复报告。",
+    "key": "wang2023table", "score": 2.85, "reason": ["全称表述（普遍）"] },
+  { "action": "renumber", "from": "[3]", "to": "[1]", "reason": "按正文首次出现顺序重排" },
+  { "action": "renumber", "from": "[2,4]", "to": "[2,3]", "reason": "按正文首次出现顺序重排" }
+]
+```
+
+交付物三件：`out/manuscript_cited.md`（可继续编辑的稿件）、`out/references.md`（同步的文献表）、
+`out/result.json`（含 `change_log` / `merge_refused` / `verification` / `uncertainty`）。
+
+注意两处**没有替你决定**的地方：合并只合了 DOI 相同的那一组，另一组「题名近似但信息不足」
+进 `merge_refused` 而不是硬合；`sun2019other` 没被正文引用，只给建议，不替你删。
+
+
 ## 异常处理
 
 | 情况 | 行为 |
