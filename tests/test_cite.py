@@ -502,5 +502,34 @@ class T10ResourceLimits(unittest.TestCase):
                               f"{p.name} 不是文本资源，平台预检会拦")
 
 
+class MirrorTest(unittest.TestCase):
+    """平台扫的是 /app/outputs 与 /workspace/outputs，交付物必须镜像过去。"""
+
+    def _roots(self):
+        base = Path(tempfile.mkdtemp())
+        main = base / "app" / "output"
+        alt1 = base / "app" / "outputs"
+        alt2 = base / "workspace" / "outputs"
+        for d in (main, alt1.parent, alt2.parent):
+            d.mkdir(parents=True, exist_ok=True)
+        return main, alt1, alt2
+
+    def test_mirrored_to_other_roots(self):
+        main, alt1, alt2 = self._roots()
+        main.mkdir(parents=True, exist_ok=True)
+        (main / "result.json").write_text('{"status":"ok"}', encoding="utf-8")
+        done = run_case.mirror_outputs(main, (str(main), str(alt1), str(alt2)))
+        self.assertEqual(len(done), 2)
+        self.assertEqual((alt2 / "result.json").read_text(encoding="utf-8"), '{"status":"ok"}')
+
+    def test_missing_parent_skipped(self):
+        main, _, _ = self._roots()
+        main.mkdir(parents=True, exist_ok=True)
+        (main / "result.json").write_text("{}", encoding="utf-8")
+        ghost = main.parent / "nodir" / "deep"
+        self.assertEqual(run_case.mirror_outputs(main, (str(ghost),)), [])
+        self.assertFalse(ghost.exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
