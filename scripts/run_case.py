@@ -91,6 +91,28 @@ def pick_output(explicit: str | None) -> Path:
     return Path("outputs")
 
 
+def mirror_outputs(outdir: Path, roots: tuple[str, ...] | None = None) -> list[str]:
+    """把交付物镜像到其余候选输出根。
+
+    平台验收侧实际扫的根是 /app/outputs 与 /workspace/outputs，不是 /app/output。
+    只在父目录已存在时启用，避免 Windows 把 /app 解析成 C:/app 到处乱建目录。
+    """
+    done: list[str] = []
+    for cand in (roots if roots is not None else OUTPUT_FALLBACK):
+        d = Path(cand)
+        if d == outdir or not d.parent.exists():
+            continue
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            for f in sorted(outdir.iterdir()):
+                if f.is_file():
+                    (d / f.name).write_bytes(f.read_bytes())
+            done.append(str(d))
+        except OSError:
+            continue
+    return done
+
+
 def _candidates(root: Path, depth: int = 2) -> list[Path]:
     out = []
     for pat in ("*", "*/*"):
@@ -469,6 +491,10 @@ def main(argv=None) -> int:
     print(f"[探测] 输入 {indir}（{why}）→ 输出 {outdir}")
 
     res = run(indir, outdir, workdir)
+    if not a.out:
+        mirrored = mirror_outputs(outdir)
+        if mirrored:
+            print(f"[镜像] 另存一份到 {', '.join(mirrored)}")
     ev = res.get("evidence", {})
     print(f"✓ result.json  status={res['status']}  case_id={res['case_id']}")
     print(f"  文献 {ev.get('n_entries_raw')} → {ev.get('n_entries_final')} 条｜"
