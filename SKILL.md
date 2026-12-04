@@ -20,12 +20,10 @@ description: 参考文献与引用管理。给稿件做引用插入定位、编�
 **不适用**：需要真正联网查 DOI 归属（本 Skill 只做格式与内部一致性核验，不做在线反查）；
 需要生成 BibTeX 供 LaTeX 编译（本 Skill 输出成品文献表，不改 `.bib` 源文件）。
 
-## 平台评测怎么调用（题面 Runtime contract 原文路径）
+## 平台评测怎么调用（先把路径探测清楚，别猜）
 
-题面写明：评测把 Skill 装到 `/skills/weekly-skill`，用官方 Harness 跑每个固定案例，
-运行时输入是 `/input/case.json` 与 `task.md`，工作目录 `/app/work`，
-**最终结果和可编辑产物放 `/app/output`，其中必须有 `result.json`，
-且带齐 `output_contract` 的全部字段和 `case_id`。**
+题面写明：评测把 Skill 装到 `/skills/weekly-skill`，用官方 Harness 跑每个固定案例。
+**但输入输出目录不要猜**——脚本会自己探测，并把实际用到的两个目录打印出来，照着它打印的走。
 
 一条命令即可：
 
@@ -37,7 +35,11 @@ python /skills/weekly-skill/scripts/run_case.py
 
 1. 依次探测 `/input` → `/app/input` → `/app/work` → `/app/data` → `/workspace` → `/mnt/data` → 当前目录，找 `case.json` 与稿件/文献库；
 2. 优先写 `/app/output`；父目录不可写时降级到 `/app/outputs` → `/workspace/outputs`；
-3. 产出 `result.json` + `manuscript_cited.md` + `references.md` + `.work/merge_log.json`。
+3. **写完后把成品镜像一份到其余存在的候选根**——平台验收侧扫的是
+   `candidate_roots = /app/outputs、/workspace/outputs`，只写 `/app/output` 有可能扫不到；
+4. 产出 `result.json` + `manuscript_cited.md` + `references.md` + `.work/merge_log.json`。
+
+脚本跑不通就回退：手动 `ls` 找 `case.json`，再用 `--input/--out` 显式指定，别在一条命令上死磕。
 
 也可以显式指定（本地调试用）：
 
